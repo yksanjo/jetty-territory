@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>North Territory Board · Jetty NY</title>
+<meta name="description" content="Adult-use dispensaries across Upper Manhattan, the Bronx and Westchester, with Jetty carry status checked menu by menu.">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* Layout: navy masthead with a territory status bar; below, a sticky map on the left and the store ledger on the right. */
+:root{
+  --paper:#f4f6f8; --card:#ffffff; --ink:#0b1f33; --ink-2:#4a5b6c; --rule:#dde3e9; --wash:#e9eef3;
+  --navy:#0b1f33; --navy-2:#13304d; --on-navy:#e8f0f7; --on-navy-2:#9fb4c8;
+  --carry:#1f63c6; --carry-bg:#e3edfb;
+  --target:#e0530b; --target-bg:#fdebe0;
+  --unk:#7a8794; --unk-bg:#eceff2;
+  --soon:#b7791f; --soon-bg:#faf0d9;
+  --apply:#6b4fbb; --apply-bg:#eee9fa;
+  --queue:#9aa5b1; --queue-bg:#f1f3f5;
+  --display:"Schibsted Grotesk",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --paper:#0a1520; --card:#0f1d2b; --ink:#e3ebf2; --ink-2:#93a5b6; --rule:#1f3144; --wash:#132436;
+  --navy:#06101a; --navy-2:#0f2236; --on-navy:#e3ebf2; --on-navy-2:#8ea4b9;
+  --carry:#6aa3ff; --carry-bg:#132a4a; --target:#ff8a4c; --target-bg:#3a1f10;
+  --unk:#9aa7b4; --unk-bg:#1a2733; --soon:#e6b45a; --soon-bg:#33270f;
+  --apply:#a993f0; --apply-bg:#241d3d; --queue:#7b8794; --queue-bg:#16212c; color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:14px/1.5 var(--body);-webkit-font-smoothing:antialiased}
+.gut{padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+.inner{max-width:1440px;margin:0 auto}
+
+/* masthead */
+.mast{background:var(--navy);color:var(--on-navy);padding-top:calc(env(safe-area-inset-top,0px) + 28px);padding-bottom:26px}
+.mast .inner{display:grid;gap:18px}
+.kicker{font:500 11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--on-navy-2);display:flex;gap:14px;flex-wrap:wrap}
+.kicker b{color:var(--on-navy);font-weight:500}
+h1{font:800 clamp(30px,4.6vw,52px)/.98 var(--display);letter-spacing:-.025em;margin:0;text-wrap:balance}
+h1 span{color:var(--on-navy-2);font-weight:500}
+.lede{margin:0;max-width:68ch;color:var(--on-navy-2);font-size:15px}
+.lede strong{color:var(--on-navy);font-weight:600}
+.statbar{display:grid;gap:10px;margin-top:4px}
+.bar{display:flex;height:14px;border-radius:3px;overflow:hidden;background:var(--navy-2)}
+.bar i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:13px;color:var(--on-navy-2)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.legend b{font:600 15px var(--mono);color:var(--on-navy)}
+.sw{width:10px;height:10px;border-radius:2px;display:inline-block}
+.terr-mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 28px}
+.tm{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:center;font-size:12px;color:var(--on-navy-2)}
+.tm .lbl{grid-column:1/-1;font:600 12px var(--body);color:var(--on-navy);letter-spacing:.02em}
+.tm .bar{height:8px;grid-column:1/-1}
+
+/* controls */
+.controls{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--paper) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule);padding-top:calc(env(safe-area-inset-top,0px) + 10px);padding-bottom:10px}
+.controls .inner{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.seg{display:inline-flex;background:var(--wash);border-radius:8px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{all:unset;cursor:pointer;font:500 13px var(--body);padding:6px 12px;border-radius:6px;color:var(--ink-2);white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(11,31,51,.12)}
+.seg button:focus-visible,.search:focus-visible,.row:focus-visible{outline:2px solid var(--carry);outline-offset:2px}
+.search{flex:1 1 220px;min-width:0;font:14px var(--body);padding:8px 12px;border:1px solid var(--rule);border-radius:8px;background:var(--card);color:var(--ink)}
+.count{font:500 12px var(--mono);color:var(--ink-2);margin-left:auto}
+
+/* main split */
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:24px;padding-block:22px 60px}
+.mapwrap{position:sticky;top:76px;height:calc(100vh - 100px);min-height:420px;border-radius:10px;overflow:hidden;border:1px solid var(--rule);background:var(--wash)}
+#map{position:absolute;inset:0}
+.list{display:grid;gap:26px;min-width:0}
+.group h2{font:700 13px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+.group h2 .n{font:500 12px var(--mono);color:var(--ink-2);letter-spacing:0}
+.group p.why{margin:0 0 10px;color:var(--ink-2);font-size:13px}
+.rows{background:var(--card);border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+.row{display:grid;grid-template-columns:6px minmax(0,1fr) auto;gap:0 14px;padding:12px 16px 12px 0;border-top:1px solid var(--rule);cursor:pointer;transition:background .15s}
+.row:first-child{border-top:0}
+.row:hover,.row.on{background:var(--wash)}
+.row .tick{grid-row:1/span 3;border-radius:0 3px 3px 0}
+.row .nm{font:600 15px/1.25 var(--display);letter-spacing:-.005em}
+.row .ent{font-size:12px;color:var(--ink-2)}
+.row .addr{font-size:13px;color:var(--ink-2)}
+.row .note{grid-column:2/-1;font-size:13px;margin-top:6px;color:var(--ink)}
+.row .meta{text-align:right;font:12px var(--mono);color:var(--ink-2);white-space:nowrap;display:grid;gap:2px;align-content:start}
+.chip{display:inline-block;font:600 11px/1 var(--body);padding:4px 7px;border-radius:4px;letter-spacing:.02em}
+.row a{color:var(--carry);text-decoration:none}
+.row a:hover{text-decoration:underline}
+.empty{padding:18px;color:var(--ink-2)}
+footer{border-top:1px solid var(--rule);padding-block:24px 40px;color:var(--ink-2);font-size:13px}
+footer .inner{display:grid;gap:8px;max-width:1440px}
+footer p{margin:0;max-width:95ch}
+footer b{color:var(--ink)}
+.leaflet-container{font:13px var(--body)}
+.tiles{filter:saturate(.35) contrast(.95)}
+@media (prefers-color-scheme:dark){.tiles{filter:invert(1) hue-rotate(185deg) saturate(.4) brightness(.85) contrast(.9)}}
+.leaflet-popup-content{margin:10px 12px}
+.pop b{font:600 14px var(--display)}
+@media (max-width:900px){
+  .split{grid-template-columns:1fr}
+  .mapwrap{position:relative;top:0;height:46vh;min-height:300px}
+  .count{margin-left:0}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="mast gut">
+  <div class="inner">
+    <div class="kicker"><b>Jetty Extracts · New York</b><span>North territory</span><span>Menus checked Nov 25, 2026</span></div>
+    <h1>Upper Manhattan, the Bronx <span>&amp;</span> Westchester</h1>
+    <p class="lede" id="lede"></p>
+    <div class="statbar">
+      <div class="bar" id="bar" role="img" aria-label="Open stores by Jetty status"></div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="terr-mini" id="terrMini"></div>
+  </div>
+</header>
+
+<div class="controls gut">
+  <div class="inner">
+    <div class="seg" id="segTerr" role="group" aria-label="Territory"></div>
+    <div class="seg" id="segStage" role="group" aria-label="Stage"></div>
+    <input class="search" id="q" type="search" placeholder="Search store, street, zip" aria-label="Search stores">
+    <span class="count" id="count"></span>
+  </div>
+</div>
+
+<main class="gut">
+  <div class="inner split">
+    <div class="mapwrap"><div id="map" aria-label="Map of stores"></div></div>
+    <div class="list" id="list"></div>
+  </div>
+</main>
+
+<footer class="gut">
+  <div class="inner">
+    <p><b>Licenses.</b> NY Office of Cannabis Management, “Current OCM Licenses” (data.ny.gov), refreshed Nov 24, 2026. Adult-use retail, social-equity (CAURD) and RO dispensaries. Microbusinesses are left out because they can only sell what they grow and make. Upper Manhattan means zips 10025–10040.</p>
+    <p><b>Jetty status.</b> Each open store’s live menu was checked on Nov 25, 2026 (store site, Dutchie, Dispense or Leafly, with JointCommerce’s menu copy as a fallback). “No Jetty” means the vape menu or full brand list was seen without it. “Not yet checked” means no readable online menu. Stock changes daily, so confirm with the buyer.</p>
+    <p><b>Pipeline.</b> “Applying” applicants hold proximity protection for a specific address. “In review” names come from OCM’s 2023 application queue and are matched to the territory by company name only.</p>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const STAGES={
+  A:{label:"Target: no Jetty",short:"Targets",why:"Menu checked, Jetty isn’t on it. Pitch the buyer for a first order.",c:"--target",bg:"--target-bg"},
+  U:{label:"Not yet checked",short:"Unchecked",why:"Open, but no readable online menu. Call or visit to confirm.",c:"--unk",bg:"--unk-bg"},
+  B:{label:"Opening soon",short:"Opening",why:"Licensed, not open yet. Get onto the opening order.",c:"--soon",bg:"--soon-bg"},
+  C:{label:"Applying",short:"Applying",why:"Has a reserved address, no license yet. Make contact early.",c:"--apply",bg:"--apply-bg"},
+  D:{label:"In review",short:"In review",why:"Name-based guess from the state queue. No public trace yet.",c:"--queue",bg:"--queue-bg"},
+  J:{label:"Carries Jetty",short:"Accounts",why:"Already stocks Jetty. Grow SKUs, fill gaps, restock.",c:"--carry",bg:"--carry-bg"}
+};
+const ORDER=["A","U","J","B","C","D"];
+const TERRS=["Upper Manhattan","Bronx","Westchester"];
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const terrOf=r=>r.territory==="Bronx or Westchester"?"Bronx":r.territory;
+let DATA=[],fT=null,fS=null,fQ="",map,markers=new Map(),selected=null;
+
+fetch("stores.json").then(r=>r.json()).then(d=>{DATA=d.map((r,i)=>({...r,id:i}));init()});
+
+function init(){
+  const open=DATA.filter(r=>"AJU".includes(r.tier));
+  const n=k=>open.filter(r=>r.tier===k).length;
+  document.getElementById("lede").innerHTML=`${open.length} open dispensaries checked menu by menu. <strong>${n("J")} already carry Jetty</strong>, <strong>${n("A")} were checked and don’t</strong>, and ${n("U")} have no readable menu yet. Plus ${DATA.filter(r=>r.tier==="B").length} licensed stores about to open and ${DATA.filter(r=>r.tier==="C").length} applicants with a site.`;
+  const segs=[["A",n("A")],["J",n("J")],["U",n("U")]];
+  document.getElementById("bar").innerHTML=segs.map(([k,v])=>`<i style="width:${v/open.length*100}%;background:var(${STAGES[k].c})"></i>`).join("");
+  document.getElementById("legend").innerHTML=segs.map(([k,v])=>`<span><i class="sw" style="background:var(${STAGES[k].c})"></i><b>${v}</b>${STAGES[k].label}</span>`).join("");
+  document.getElementById("terrMini").innerHTML=TERRS.map(t=>{const o=open.filter(r=>terrOf(r)===t);const c=k=>o.filter(r=>r.tier===k).length;return `<div class="tm"><span class="lbl">${t} · ${o.length} open</span><div class="bar">${segs.map(([k])=>`<i style="width:${c(k)/o.length*100}%;background:var(${STAGES[k].c})"></i>`).join("")}</div><span>${c("A")} targets · ${c("J")} accounts · ${c("U")} unchecked</span></div>`}).join("");
+  document.getElementById("segTerr").innerHTML=[null,...TERRS].map(t=>`<button data-t="${t||""}" aria-pressed="${fT===t}">${t||"All areas"}</button>`).join("");
+  document.getElementById("segStage").innerHTML=[null,...ORDER].map(k=>`<button data-s="${k||""}" aria-pressed="${fS===k}">${k?STAGES[k].short:"All stages"}</button>`).join("");
+  document.getElementById("segTerr").onclick=e=>{const b=e.target.closest("button");if(!b)return;fT=b.dataset.t||null;sync();render()};
+  document.getElementById("segStage").onclick=e=>{const b=e.target.closest("button");if(!b)return;fS=b.dataset.s||null;sync();render()};
+  document.getElementById("q").oninput=e=>{fQ=e.target.value.toLowerCase();render()};
+  initMap();render();
+}
+function sync(){
+  document.querySelectorAll("#segTerr button").forEach(b=>b.setAttribute("aria-pressed",(b.dataset.t||null)===fT));
+  document.querySelectorAll("#segStage button").forEach(b=>b.setAttribute("aria-pressed",(b.dataset.s||null)===fS));
+}
+function initMap(){
+  map=L.map("map",{zoomControl:true,scrollWheelZoom:false}).setView([40.92,-73.84],10);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',maxZoom:19,className:"tiles"}).addTo(map);
+  setTimeout(()=>map.invalidateSize(),200);
+  DATA.forEach(r=>{if(r.lat==null)return;const s=STAGES[r.tier];
+    const m=L.circleMarker([r.lat,r.lon],{radius:r.tier==="A"?7:6,color:css(s.c),weight:2,fillColor:css(s.c),fillOpacity:r.tier==="J"||r.tier==="A"?.85:.35});
+    m.bindPopup(`<div class="pop"><b>${esc(r.name)}</b><br>${esc(r.address)}, ${esc(r.city)}<br><span class="chip" style="background:var(${s.bg});color:var(${s.c})">${s.label}</span></div>`);
+    m.on("click",()=>select(r.id,false));m.addTo(map);markers.set(r.id,m)});
+}
+function filtered(){
+  return DATA.filter(r=>(!fT||terrOf(r)===fT)&&(!fS||r.tier===fS)&&(!fQ||[r.name,r.entity,r.address,r.city,r.zip,r.area,r.note].join(" ").toLowerCase().includes(fQ)));
+}
+function render(){
+  const rs=filtered();const ids=new Set(rs.map(r=>r.id));
+  document.getElementById("count").textContent=`${rs.length} of ${DATA.length}`;
+  markers.forEach((m,id)=>{ids.has(id)?m.addTo(map):m.remove()});
+  const pts=rs.filter(r=>r.lat!=null).map(r=>[r.lat,r.lon]);
+  if(pts.length>1)map.fitBounds(pts,{padding:[30,30],maxZoom:14});else if(pts.length===1)map.setView(pts[0],14);
+  const html=ORDER.filter(k=>!fS||k===fS).map(k=>{
+    const g=rs.filter(r=>r.tier===k).sort((a,b)=>TERRS.indexOf(terrOf(a))-TERRS.indexOf(terrOf(b))||a.area.localeCompare(b.area)||a.name.localeCompare(b.name));
+    if(!g.length)return "";const s=STAGES[k];
+    return `<section class="group"><h2 style="color:var(${s.c})">${s.label}<span class="n">${g.length}</span></h2><p class="why">${s.why}</p><div class="rows">${g.map(row).join("")}</div></section>`}).join("");
+  document.getElementById("list").innerHTML=html||`<div class="rows"><div class="empty">No stores match. Clear the search or pick another area.</div></div>`;
+  document.querySelectorAll(".row").forEach(el=>{el.onclick=e=>{if(e.target.closest("a"))return;select(+el.dataset.id,true)};el.onkeydown=e=>{if(e.key==="Enter")select(+el.dataset.id,true)}});
+}
+function row(r){
+  const s=STAGES[r.tier];const site=r.site?`<a href="${esc(/^https?:/.test(r.site)?r.site:"https://"+r.site)}" target="_blank" rel="noopener">${esc(r.site.replace(/^https?:\/\/(www\.)?/i,"").replace(/\/$/,""))}</a>`:"";
+  const ent=r.entity&&!r.entity.toLowerCase().replace(/[^a-z0-9]/g,"").startsWith(r.name.toLowerCase().replace(/[^a-z0-9]/g,""))?`<div class="ent">${esc(r.entity)}</div>`:"";
+  return `<div class="row" tabindex="0" data-id="${r.id}"><i class="tick" style="background:var(${s.c})"></i>
+  <div><div class="nm">${esc(r.name)}</div>${ent}<div class="addr">${r.address?esc(r.address)+", "+esc(r.city):"Site not public"} · ${esc(terrOf(r))}</div></div>
+  <div class="meta"><span>${esc(r.kind.replace("Applicant in OCM review queue","Queue applicant"))}</span>${r.opened?`<span>Opened ${esc(r.opened)}</span>`:""}${site}</div>
+  ${r.note?`<div class="note">${esc(r.note)}</div>`:""}</div>`;
+}
+function select(id,fly){
+  document.querySelectorAll(".row.on").forEach(e=>e.classList.remove("on"));
+  const el=document.querySelector(`.row[data-id="${id}"]`);if(el){el.classList.add("on");if(!fly)el.scrollIntoView({block:"center",behavior:"smooth"})}
+  const m=markers.get(id);if(m&&fly){map.setView(m.getLatLng(),15);m.openPopup()}
+}
+</script>
+</body>
+</html>
