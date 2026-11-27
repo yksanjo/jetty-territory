@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>North Territory Board · Jetty NY</title>
-<meta name="description" content="Adult-use dispensaries across Upper Manhattan, the Bronx and Westchester, with Jetty carry status checked menu by menu.">
+<title>Territory Board · Jetty</title>
+<meta name="description" content="California, Colorado and New York dispensaries with Jetty carry status, opening-soon contacts and licensed farms.">
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-/* Layout: navy masthead with a territory status bar; below, a sticky map on the left and the store ledger on the right. */
+/* Layout: navy masthead with state tabs and a territory status bar; below, a sticky map on the left and the store ledger (or farm listing) on the right. */
 :root{
   --paper:#f4f6f8; --card:#ffffff; --ink:#0b1f33; --ink-2:#4a5b6c; --rule:#dde3e9; --wash:#e9eef3;
   --navy:#0b1f33; --navy-2:#13304d; --on-navy:#e8f0f7; --on-navy-2:#9fb4c8;
@@ -20,6 +20,7 @@
   --soon:#b7791f; --soon-bg:#faf0d9;
   --apply:#6b4fbb; --apply-bg:#eee9fa;
   --queue:#9aa5b1; --queue-bg:#f1f3f5;
+  --farm:#3f7d3a; --farm-bg:#e4f1e2;
   --display:"Schibsted Grotesk",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
 }
 @media (prefers-color-scheme:dark){:root{
@@ -27,7 +28,8 @@
   --navy:#06101a; --navy-2:#0f2236; --on-navy:#e3ebf2; --on-navy-2:#8ea4b9;
   --carry:#6aa3ff; --carry-bg:#132a4a; --target:#ff8a4c; --target-bg:#3a1f10;
   --unk:#9aa7b4; --unk-bg:#1a2733; --soon:#e6b45a; --soon-bg:#33270f;
-  --apply:#a993f0; --apply-bg:#241d3d; --queue:#7b8794; --queue-bg:#16212c; color-scheme:dark}}
+  --apply:#a993f0; --apply-bg:#241d3d; --queue:#7b8794; --queue-bg:#16212c;
+  --farm:#8cc97f; --farm-bg:#16291a; color-scheme:dark}}
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--paper);color:var(--ink);font:14px/1.5 var(--body);-webkit-font-smoothing:antialiased}
@@ -35,13 +37,18 @@ body{background:var(--paper);color:var(--ink);font:14px/1.5 var(--body);-webkit-
 .inner{max-width:1440px;margin:0 auto}
 
 /* masthead */
-.mast{background:var(--navy);color:var(--on-navy);padding-top:calc(env(safe-area-inset-top,0px) + 28px);padding-bottom:26px}
+.mast{background:var(--navy);color:var(--on-navy);padding-top:calc(env(safe-area-inset-top,0px) + 22px);padding-bottom:26px}
 .mast .inner{display:grid;gap:18px}
 .kicker{font:500 11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--on-navy-2);display:flex;gap:14px;flex-wrap:wrap}
 .kicker b{color:var(--on-navy);font-weight:500}
+.states{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--navy-2)}
+.states button{all:unset;cursor:pointer;font:700 15px var(--display);color:var(--on-navy-2);padding:8px 14px 10px;border-bottom:3px solid transparent;display:inline-flex;gap:8px;align-items:baseline}
+.states button small{font:500 11px var(--mono);color:var(--on-navy-2)}
+.states button[aria-pressed="true"]{color:var(--on-navy);border-color:var(--target)}
+.states button:focus-visible{outline:2px solid var(--carry);outline-offset:2px}
 h1{font:800 clamp(30px,4.6vw,52px)/.98 var(--display);letter-spacing:-.025em;margin:0;text-wrap:balance}
 h1 span{color:var(--on-navy-2);font-weight:500}
-.lede{margin:0;max-width:68ch;color:var(--on-navy-2);font-size:15px}
+.lede{margin:0;max-width:78ch;color:var(--on-navy-2);font-size:15px}
 .lede strong{color:var(--on-navy);font-weight:600}
 .statbar{display:grid;gap:10px;margin-top:4px}
 .bar{display:flex;height:14px;border-radius:3px;overflow:hidden;background:var(--navy-2)}
@@ -50,26 +57,32 @@ h1 span{color:var(--on-navy-2);font-weight:500}
 .legend span{display:inline-flex;align-items:center;gap:8px}
 .legend b{font:600 15px var(--mono);color:var(--on-navy)}
 .sw{width:10px;height:10px;border-radius:2px;display:inline-block}
-.terr-mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 28px}
-.tm{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:center;font-size:12px;color:var(--on-navy-2)}
+.terr-mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px 28px}
+.tm{all:unset;cursor:pointer;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:center;font-size:12px;color:var(--on-navy-2);border-radius:4px}
+.tm:focus-visible{outline:2px solid var(--carry);outline-offset:4px}
+.tm.on .lbl{color:var(--target)}
 .tm .lbl{grid-column:1/-1;font:600 12px var(--body);color:var(--on-navy);letter-spacing:.02em}
 .tm .bar{height:8px;grid-column:1/-1}
 
 /* controls */
-.controls{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--paper) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule);padding-top:calc(env(safe-area-inset-top,0px) + 10px);padding-bottom:10px}
+.controls{position:sticky;top:0;z-index:1000;background:color-mix(in srgb,var(--paper) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule);padding-top:calc(env(safe-area-inset-top,0px) + 10px);padding-bottom:10px}
 .controls .inner{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
 .seg{display:inline-flex;background:var(--wash);border-radius:8px;padding:3px;gap:2px;flex-wrap:wrap}
-.seg button{all:unset;cursor:pointer;font:500 13px var(--body);padding:6px 12px;border-radius:6px;color:var(--ink-2);white-space:nowrap}
+.seg button{all:unset;cursor:pointer;font:500 13px var(--body);padding:6px 11px;border-radius:6px;color:var(--ink-2);white-space:nowrap}
 .seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(11,31,51,.12)}
-.seg button:focus-visible,.search:focus-visible,.row:focus-visible{outline:2px solid var(--carry);outline-offset:2px}
+.seg button small{font:500 11px var(--mono);margin-left:4px;opacity:.75}
+.seg button:focus-visible,.search:focus-visible,.row:focus-visible,select:focus-visible{outline:2px solid var(--carry);outline-offset:2px}
 .search{flex:1 1 220px;min-width:0;font:14px var(--body);padding:8px 12px;border:1px solid var(--rule);border-radius:8px;background:var(--card);color:var(--ink)}
+select{font:13px var(--body);padding:7px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--card);color:var(--ink);max-width:100%}
 .count{font:500 12px var(--mono);color:var(--ink-2);margin-left:auto}
 
 /* main split */
 .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:24px;padding-block:22px 60px}
 .mapwrap{position:sticky;top:76px;height:calc(100vh - 100px);min-height:420px;border-radius:10px;overflow:hidden;border:1px solid var(--rule);background:var(--wash)}
 #map{position:absolute;inset:0}
-.list{display:grid;gap:26px;min-width:0}
+.maplegend{position:absolute;left:10px;bottom:10px;z-index:500;background:var(--card);border:1px solid var(--rule);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--ink-2);display:flex;gap:10px;flex-wrap:wrap;max-width:calc(100% - 20px)}
+.maplegend label{display:inline-flex;gap:5px;align-items:center;cursor:pointer}
+.list{display:grid;gap:26px;min-width:0;align-content:start}
 .group h2{font:700 13px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;margin:0 0 4px;display:flex;align-items:center;gap:10px}
 .group h2 .n{font:500 12px var(--mono);color:var(--ink-2);letter-spacing:0}
 .group p.why{margin:0 0 10px;color:var(--ink-2);font-size:13px}
@@ -77,19 +90,23 @@ h1 span{color:var(--on-navy-2);font-weight:500}
 .row{display:grid;grid-template-columns:6px minmax(0,1fr) auto;gap:0 14px;padding:12px 16px 12px 0;border-top:1px solid var(--rule);cursor:pointer;transition:background .15s}
 .row:first-child{border-top:0}
 .row:hover,.row.on{background:var(--wash)}
-.row .tick{grid-row:1/span 3;border-radius:0 3px 3px 0}
+.row .tick{grid-row:1/span 4;border-radius:0 3px 3px 0}
 .row .nm{font:600 15px/1.25 var(--display);letter-spacing:-.005em}
 .row .ent{font-size:12px;color:var(--ink-2)}
 .row .addr{font-size:13px;color:var(--ink-2)}
 .row .note{grid-column:2/-1;font-size:13px;margin-top:6px;color:var(--ink)}
+.row .who{grid-column:2/-1;font-size:13px;margin-top:4px;color:var(--ink-2)}
+.row .who b{color:var(--ink);font-weight:600}
 .row .meta{text-align:right;font:12px var(--mono);color:var(--ink-2);white-space:nowrap;display:grid;gap:2px;align-content:start}
 .chip{display:inline-block;font:600 11px/1 var(--body);padding:4px 7px;border-radius:4px;letter-spacing:.02em}
 .row a{color:var(--carry);text-decoration:none}
 .row a:hover{text-decoration:underline}
+.more{all:unset;cursor:pointer;display:block;text-align:center;padding:10px;font:600 13px var(--body);color:var(--carry);border-top:1px solid var(--rule)}
+.more:focus-visible{outline:2px solid var(--carry);outline-offset:-2px}
 .empty{padding:18px;color:var(--ink-2)}
 footer{border-top:1px solid var(--rule);padding-block:24px 40px;color:var(--ink-2);font-size:13px}
 footer .inner{display:grid;gap:8px;max-width:1440px}
-footer p{margin:0;max-width:95ch}
+footer p{margin:0;max-width:100ch}
 footer b{color:var(--ink)}
 .leaflet-container{font:13px var(--body)}
 .tiles{filter:saturate(.35) contrast(.95)}
@@ -107,9 +124,10 @@ footer b{color:var(--ink)}
 <body>
 <header class="mast gut">
   <div class="inner">
-    <div class="kicker"><b>Jetty Extracts · New York</b><span>North territory</span><span>Menus checked Nov 25, 2026</span></div>
-    <h1>Upper Manhattan, the Bronx <span>&amp;</span> Westchester</h1>
-    <p class="lede" id="lede"></p>
+    <div class="kicker"><b>Jetty Extracts · wholesale</b><span>Territory board</span><span>Menus checked Nov 25–27, 2026</span></div>
+    <div class="states" id="states" role="group" aria-label="State"></div>
+    <h1 id="h1"></h1>
+    <p class="lede" id="lede">Loading…</p>
     <div class="statbar">
       <div class="bar" id="bar" role="img" aria-label="Open stores by Jetty status"></div>
       <div class="legend" id="legend"></div>
@@ -120,25 +138,29 @@ footer b{color:var(--ink)}
 
 <div class="controls gut">
   <div class="inner">
-    <div class="seg" id="segTerr" role="group" aria-label="Territory"></div>
     <div class="seg" id="segStage" role="group" aria-label="Stage"></div>
-    <input class="search" id="q" type="search" placeholder="Search store, street, zip" aria-label="Search stores">
+    <select id="selReg" aria-label="Region"></select>
+    <input class="search" id="q" type="search" placeholder="Search store, street, zip, owner, brand" aria-label="Search">
     <span class="count" id="count"></span>
   </div>
 </div>
 
 <main class="gut">
   <div class="inner split">
-    <div class="mapwrap"><div id="map" aria-label="Map of stores"></div></div>
+    <div class="mapwrap"><div id="map" aria-label="Map of stores and farms"></div>
+      <div class="maplegend"><label><input type="checkbox" id="tgStores" checked> Stores</label><label><input type="checkbox" id="tgFarms"> Farms</label><span id="approx">Hollow dot = approximate location</span></div>
+    </div>
     <div class="list" id="list"></div>
   </div>
 </main>
 
 <footer class="gut">
   <div class="inner">
-    <p><b>Licenses.</b> NY Office of Cannabis Management, “Current OCM Licenses” (data.ny.gov), refreshed Nov 24, 2026. Adult-use retail, social-equity (CAURD) and RO dispensaries. Microbusinesses are left out because they can only sell what they grow and make. Upper Manhattan means zips 10025–10040.</p>
-    <p><b>Jetty status.</b> Each open store’s live menu was checked on Nov 25, 2026 (store site, Dutchie, Dispense or Leafly, with JointCommerce’s menu copy as a fallback). “No Jetty” means the vape menu or full brand list was seen without it. “Not yet checked” means no readable online menu. Stock changes daily, so confirm with the buyer.</p>
-    <p><b>Pipeline.</b> “Applying” applicants hold proximity protection for a specific address. “In review” names come from OCM’s 2023 application queue and are matched to the territory by company name only.</p>
+    <p><b>Licenses.</b> New York: OCM “Current OCM Licenses” (data.ny.gov), pulled Nov 27, 2026. Colorado: MED licensed-facility lists (stores and cultivations, retail and medical), updated Nov 2, 2026; medical and retail licenses at one address are one store. California: DCC unified license search export, Nov 27, 2026 (active storefront, delivery and retail-microbusiness licenses).</p>
+    <p><b>Jetty status.</b> Every open store was looked up. A scripted pass read each store’s full live-menu brand list on JointCommerce (all brands, not just the first 50), matched to the license by street number, street name and ZIP. Agents read store sites, Weedmaps brand filters and Leafly for the rest. “No Jetty” means the full brand list or the vape menu was read without it. “Not yet checked” means no readable menu was found, so call or visit. Stock changes daily; confirm with the buyer.</p>
+    <p><b>Opening soon and applying.</b> NY from OCM records. CO from city licensing records and news (MED doesn’t publish pending stores). CA: retail licenses DCC issued since Aug 2026 with no live menu yet, plus stores approved by cities (LA, Oakland, Fresno, Riverside, Santee and others) without a state license. <b>Medical only</b> stores can’t stock adult-use Jetty and are kept out of the counts.</p>
+    <p><b>Contacts</b> (owners, phones, emails) are kept in the team’s private copy, not on this public page.</p>
+    <p><b>Farms.</b> NY adult-use cultivators and microbusinesses (OCM), CO retail and medical cultivations (MED), CA cultivation licenses grouped by business (DCC). NY and CA don’t publish farm addresses, so those farms sit at their county’s center.</p>
   </div>
 </footer>
 
@@ -147,76 +169,117 @@ footer b{color:var(--ink)}
 const STAGES={
   A:{label:"Target: no Jetty",short:"Targets",why:"Menu checked, Jetty isn’t on it. Pitch the buyer for a first order.",c:"--target",bg:"--target-bg"},
   U:{label:"Not yet checked",short:"Unchecked",why:"Open, but no readable online menu. Call or visit to confirm.",c:"--unk",bg:"--unk-bg"},
+  J:{label:"Carries Jetty",short:"Accounts",why:"Already stocks Jetty. Grow SKUs, fill gaps, restock.",c:"--carry",bg:"--carry-bg"},
   B:{label:"Opening soon",short:"Opening",why:"Licensed, not open yet. Get onto the opening order.",c:"--soon",bg:"--soon-bg"},
-  C:{label:"Applying",short:"Applying",why:"Has a reserved address, no license yet. Make contact early.",c:"--apply",bg:"--apply-bg"},
-  D:{label:"In review",short:"In review",why:"Name-based guess from the state queue. No public trace yet.",c:"--queue",bg:"--queue-bg"},
-  J:{label:"Carries Jetty",short:"Accounts",why:"Already stocks Jetty. Grow SKUs, fill gaps, restock.",c:"--carry",bg:"--carry-bg"}
+  C:{label:"Applying",short:"Applying",why:"Approved locally or applying, no state license yet. Make contact early.",c:"--apply",bg:"--apply-bg"},
+  M:{label:"Medical only",short:"Medical",why:"Medical-only license. Can’t stock adult-use Jetty.",c:"--queue",bg:"--queue-bg"},
+  X:{label:"Closed or moved",short:"Closed",why:"Licensed, but listings say the store closed or moved.",c:"--queue",bg:"--queue-bg"},
+  F:{label:"Farms",short:"Farms",why:"Licensed cultivators.",c:"--farm",bg:"--farm-bg"}
 };
-const ORDER=["A","U","J","B","C","D"];
-const TERRS=["Upper Manhattan","Bronx","Westchester"];
+const ORDER=["A","U","J","B","C","M","X"];
+const STATES=[["california","CA","California"],["colorado","CO","Colorado"],["new-york","NY","New York"]];
 const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const terrOf=r=>r.territory==="Bronx or Westchester"?"Bronx":r.territory;
-let DATA=[],fT=null,fS=null,fQ="",map,markers=new Map(),selected=null;
+const cmp=(a,b)=>String(a??"").localeCompare(String(b??""));
+const href=u=>/^https?:/.test(u)?u:"https://"+u;
+let ALL=[],FARMS=[],st="CA",fS=null,fR=null,fQ="",map,layer,farmLayer,markers=new Map(),fmarkers=new Map(),limits={},showFarms=false;
 
-fetch("stores.json").then(r=>r.json()).then(d=>{DATA=d.map((r,i)=>({...r,id:i}));init()});
+Promise.all([fetch("stores.json").then(r=>r.json()),fetch("farms.json").then(r=>r.json())]).then(([s,f])=>{
+  ALL=s.map((r,i)=>({...r,id:"s"+i}));FARMS=f.map((r,i)=>({...r,id:"f"+i,tier:"F"}));initMap();bind();route()});
 
-function init(){
-  const open=DATA.filter(r=>"AJU".includes(r.tier));
-  const n=k=>open.filter(r=>r.tier===k).length;
-  document.getElementById("lede").innerHTML=`${open.length} open dispensaries checked menu by menu. <strong>${n("J")} already carry Jetty</strong>, <strong>${n("A")} were checked and don’t</strong>, and ${n("U")} have no readable menu yet. Plus ${DATA.filter(r=>r.tier==="B").length} licensed stores about to open and ${DATA.filter(r=>r.tier==="C").length} applicants with a site.`;
-  const segs=[["A",n("A")],["J",n("J")],["U",n("U")]];
-  document.getElementById("bar").innerHTML=segs.map(([k,v])=>`<i style="width:${v/open.length*100}%;background:var(${STAGES[k].c})"></i>`).join("");
-  document.getElementById("legend").innerHTML=segs.map(([k,v])=>`<span><i class="sw" style="background:var(${STAGES[k].c})"></i><b>${v}</b>${STAGES[k].label}</span>`).join("");
-  document.getElementById("terrMini").innerHTML=TERRS.map(t=>{const o=open.filter(r=>terrOf(r)===t);const c=k=>o.filter(r=>r.tier===k).length;return `<div class="tm"><span class="lbl">${t} · ${o.length} open</span><div class="bar">${segs.map(([k])=>`<i style="width:${c(k)/o.length*100}%;background:var(${STAGES[k].c})"></i>`).join("")}</div><span>${c("A")} targets · ${c("J")} accounts · ${c("U")} unchecked</span></div>`}).join("");
-  document.getElementById("segTerr").innerHTML=[null,...TERRS].map(t=>`<button data-t="${t||""}" aria-pressed="${fT===t}">${t||"All areas"}</button>`).join("");
-  document.getElementById("segStage").innerHTML=[null,...ORDER].map(k=>`<button data-s="${k||""}" aria-pressed="${fS===k}">${k?STAGES[k].short:"All stages"}</button>`).join("");
-  document.getElementById("segTerr").onclick=e=>{const b=e.target.closest("button");if(!b)return;fT=b.dataset.t||null;sync();render()};
-  document.getElementById("segStage").onclick=e=>{const b=e.target.closest("button");if(!b)return;fS=b.dataset.s||null;sync();render()};
-  document.getElementById("q").oninput=e=>{fQ=e.target.value.toLowerCase();render()};
-  initMap();render();
+function bind(){
+  document.getElementById("segStage").onclick=e=>{const b=e.target.closest("button");if(!b)return;fS=b.dataset.s||null;limits={};
+    if(fS==="F"&&!showFarms){showFarms=true;document.getElementById("tgFarms").checked=true}render()};
+  document.getElementById("selReg").onchange=e=>{fR=e.target.value||null;limits={};render()};
+  document.getElementById("q").oninput=e=>{fQ=e.target.value.toLowerCase().trim();limits={};render()};
+  document.getElementById("tgStores").onchange=()=>render();
+  document.getElementById("tgFarms").onchange=e=>{showFarms=e.target.checked;render()};
+  document.getElementById("states").onclick=e=>{const b=e.target.closest("button");if(b)location.hash=b.dataset.h};
+  window.addEventListener("hashchange",route);
 }
-function sync(){
-  document.querySelectorAll("#segTerr button").forEach(b=>b.setAttribute("aria-pressed",(b.dataset.t||null)===fT));
-  document.querySelectorAll("#segStage button").forEach(b=>b.setAttribute("aria-pressed",(b.dataset.s||null)===fS));
+function route(){const s=STATES.find(x=>x[0]===location.hash.slice(1));const ns=s?s[1]:"CA";
+  if(ns!==st||!map._loaded){st=ns;fS=null;fR=null;limits={}}st=ns;header();render(true)}
+const S=()=>ALL.filter(r=>r.state===st), F=()=>FARMS.filter(r=>r.state===st);
+function header(){
+  const c={};ALL.forEach(r=>c[r.state]=(c[r.state]||0)+1);
+  document.getElementById("states").innerHTML=STATES.map(([h,k,n])=>`<button data-h="${h}" aria-pressed="${k===st}">${n}<small>${(c[k]||0).toLocaleString()}</small></button>`).join("");
+  const name=STATES.find(s=>s[1]===st)[2];
+  document.getElementById("h1").innerHTML=`${name} <span>dispensaries &amp; farms</span>`;
+  const rs=S(),open=rs.filter(r=>"AJU".includes(r.tier)),n=k=>rs.filter(r=>r.tier===k).length;
+  document.getElementById("lede").innerHTML=`${open.length.toLocaleString()} open dispensaries looked up for Jetty. <strong>${n("J")} already carry it</strong>, <strong>${n("A")} were checked and don’t</strong>, and ${n("U")} have no readable menu yet. Plus ${n("B")} licensed stores about to open and ${n("C")} applying${n("M")?`, ${n("M")} medical-only stores set aside`:""}, and ${F().length.toLocaleString()} licensed farms.`;
+  const segs=[["A",n("A")],["J",n("J")],["U",n("U")]];
+  document.getElementById("bar").innerHTML=segs.map(([k,v])=>`<i style="width:${v/Math.max(1,open.length)*100}%;background:var(${STAGES[k].c})"></i>`).join("");
+  document.getElementById("legend").innerHTML=segs.map(([k,v])=>`<span><i class="sw" style="background:var(${STAGES[k].c})"></i><b>${v}</b>${STAGES[k].label}</span>`).join("");
+  const regs=[...new Set(rs.map(r=>r.region))].sort((a,b)=>rs.filter(r=>r.region===b).length-rs.filter(r=>r.region===a).length);
+  document.getElementById("terrMini").innerHTML=regs.map(t=>{const o=open.filter(r=>r.region===t);const cc=k=>o.filter(r=>r.tier===k).length;if(!o.length)return "";
+    return `<button class="tm${fR===t?" on":""}" data-r="${esc(t)}"><span class="lbl">${esc(t)} · ${o.length} open</span><div class="bar">${segs.map(([k])=>`<i style="width:${cc(k)/o.length*100}%;background:var(${STAGES[k].c})"></i>`).join("")}</div><span>${cc("A")} targets · ${cc("J")} accounts · ${cc("U")} unchecked</span></button>`}).join("");
+  document.querySelectorAll(".tm").forEach(b=>b.onclick=()=>{fR=fR===b.dataset.r?null:b.dataset.r;limits={};render()});
+  document.getElementById("selReg").innerHTML=`<option value="">All regions</option>`+regs.map(g=>`<option>${esc(g)}</option>`).join("");
+}
+function segs(){
+  const rs=S().filter(r=>!fR||r.region===fR),fc=F().filter(r=>!fR||r.region===fR).length;
+  document.getElementById("segStage").innerHTML=[null,...ORDER,"F"].filter(k=>!k||k==="F"||rs.some(r=>r.tier===k)).map(k=>`<button data-s="${k||""}" aria-pressed="${fS===k}">${k?STAGES[k].short:"All stages"}<small>${k==="F"?fc:k?rs.filter(r=>r.tier===k).length:rs.length}</small></button>`).join("");
+  document.getElementById("selReg").value=fR||"";
+  document.querySelectorAll(".tm").forEach(b=>b.classList.toggle("on",b.dataset.r===fR));
 }
 function initMap(){
-  map=L.map("map",{zoomControl:true,scrollWheelZoom:false}).setView([40.92,-73.84],10);
+  map=L.map("map",{zoomControl:true,scrollWheelZoom:false,preferCanvas:true});
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',maxZoom:19,className:"tiles"}).addTo(map);
-  setTimeout(()=>map.invalidateSize(),200);
-  DATA.forEach(r=>{if(r.lat==null)return;const s=STAGES[r.tier];
-    const m=L.circleMarker([r.lat,r.lon],{radius:r.tier==="A"?7:6,color:css(s.c),weight:2,fillColor:css(s.c),fillOpacity:r.tier==="J"||r.tier==="A"?.85:.35});
-    m.bindPopup(`<div class="pop"><b>${esc(r.name)}</b><br>${esc(r.address)}, ${esc(r.city)}<br><span class="chip" style="background:var(${s.bg});color:var(${s.c})">${s.label}</span></div>`);
-    m.on("click",()=>select(r.id,false));m.addTo(map);markers.set(r.id,m)});
+  layer=L.layerGroup().addTo(map);farmLayer=L.layerGroup().addTo(map);
+  map.setView([39,-98],4);setTimeout(()=>map.invalidateSize(),200);
 }
-function filtered(){
-  return DATA.filter(r=>(!fT||terrOf(r)===fT)&&(!fS||r.tier===fS)&&(!fQ||[r.name,r.entity,r.address,r.city,r.zip,r.area,r.note].join(" ").toLowerCase().includes(fQ)));
+function hit(r){const h=[r.name,r.p_trade_name,r.entity,r.address,r.city,r.zip,r.county,r.contact,r.email,r.phone,r.competitors,r.jetty_products,r.note,r.grow,r.kind,r.license].join(" ").toLowerCase();return h.includes(fQ)}
+function filtered(){return S().filter(r=>(!fS||r.tier===fS)&&(!fR||r.region===fR)&&(!fQ||hit(r)))}
+function ffiltered(){return F().filter(r=>(!fR||r.region===fR)&&(!fQ||hit(r)))}
+function jit(r){if(r.geo_approx!==2)return [r.lat,r.lon];let h=0;for(const c of String(r.license||r.name))h=(h*31+c.charCodeAt(0))>>>0;return [r.lat+((h%97)-48)/1600,r.lon+(((h>>7)%97)-48)/1300]}
+function drawMap(rs,fs,fit){
+  layer.clearLayers();farmLayer.clearLayers();markers.clear();fmarkers.clear();
+  const pts=[];
+  if(document.getElementById("tgStores").checked&&fS!=="F")rs.forEach(r=>{if(r.lat==null)return;const s=STAGES[r.tier];const ll=jit(r);
+    const m=L.circleMarker(ll,{radius:r.tier==="A"||r.tier==="J"?6:5,color:css(s.c),weight:2,fillColor:css(s.c),fillOpacity:r.geo_approx?0:(r.tier==="J"||r.tier==="A"?.85:.4)});
+    m.bindPopup(()=>`<div class="pop"><b>${esc(r.p_trade_name||r.name)}</b><br>${esc(r.address||"")}${r.city?", "+esc(r.city):""}<br><span class="chip" style="background:var(${s.bg});color:var(${s.c})">${s.label}</span>${r.jetty_products?`<br>${esc(r.jetty_products)}`:""}${r.phone?`<br>${esc(r.phone)}`:""}</div>`);
+    m.on("click",()=>select(r.id,false));m.addTo(layer);markers.set(r.id,m);pts.push(ll)});
+  if(showFarms||fS==="F")fs.forEach(f=>{if(f.lat==null)return;const ll=jit(f);
+    const m=L.circleMarker(ll,{radius:4,color:css("--farm"),weight:1,fillColor:css("--farm"),fillOpacity:.55});
+    m.bindPopup(()=>`<div class="pop"><b>${esc(f.name)}</b><br>${esc([f.city,f.county&&f.county+" County"].filter(Boolean).join(", "))}<br><span class="chip" style="background:var(--farm-bg);color:var(--farm)">${esc(f.kind)}</span>${f.phone?`<br>${esc(f.phone)}`:""}</div>`);
+    m.on("click",()=>select(f.id,false));m.addTo(farmLayer);fmarkers.set(f.id,m);if(fS==="F")pts.push(ll)});
+  if(fit){if(pts.length>1)map.fitBounds(pts,{padding:[30,30],maxZoom:13});else if(pts.length===1)map.setView(pts[0],13)}
 }
-function render(){
-  const rs=filtered();const ids=new Set(rs.map(r=>r.id));
-  document.getElementById("count").textContent=`${rs.length} of ${DATA.length}`;
-  markers.forEach((m,id)=>{ids.has(id)?m.addTo(map):m.remove()});
-  const pts=rs.filter(r=>r.lat!=null).map(r=>[r.lat,r.lon]);
-  if(pts.length>1)map.fitBounds(pts,{padding:[30,30],maxZoom:14});else if(pts.length===1)map.setView(pts[0],14);
-  const html=ORDER.filter(k=>!fS||k===fS).map(k=>{
-    const g=rs.filter(r=>r.tier===k).sort((a,b)=>TERRS.indexOf(terrOf(a))-TERRS.indexOf(terrOf(b))||a.area.localeCompare(b.area)||a.name.localeCompare(b.name));
-    if(!g.length)return "";const s=STAGES[k];
-    return `<section class="group"><h2 style="color:var(${s.c})">${s.label}<span class="n">${g.length}</span></h2><p class="why">${s.why}</p><div class="rows">${g.map(row).join("")}</div></section>`}).join("");
-  document.getElementById("list").innerHTML=html||`<div class="rows"><div class="empty">No stores match. Clear the search or pick another area.</div></div>`;
-  document.querySelectorAll(".row").forEach(el=>{el.onclick=e=>{if(e.target.closest("a"))return;select(+el.dataset.id,true)};el.onkeydown=e=>{if(e.key==="Enter")select(+el.dataset.id,true)}});
+function render(fit){
+  segs();const rs=filtered(),fs=ffiltered();
+  document.getElementById("count").textContent=fS==="F"?`${fs.length.toLocaleString()} of ${F().length.toLocaleString()} farms`:`${rs.length.toLocaleString()} of ${S().length.toLocaleString()} stores`;
+  drawMap(rs,fs,fit!==false);
+  let html="";
+  if(fS==="F"){html=group("F",fs.sort((a,b)=>cmp(a.region,b.region)||cmp(a.county,b.county)||cmp(a.name,b.name)),farmRow)}
+  else html=ORDER.filter(k=>!fS||k===fS).map(k=>group(k,rs.filter(r=>r.tier===k).sort((a,b)=>cmp(a.region,b.region)||cmp(a.city,b.city)||cmp(a.name,b.name)),row)).join("");
+  document.getElementById("list").innerHTML=html||`<div class="rows"><div class="empty">Nothing matches. Clear the search or pick another region.</div></div>`;
+  document.querySelectorAll(".row").forEach(el=>{el.onclick=e=>{if(e.target.closest("a"))return;select(el.dataset.id,true)};el.onkeydown=e=>{if(e.key==="Enter")select(el.dataset.id,true)}});
+  document.querySelectorAll(".more").forEach(b=>b.onclick=()=>{limits[b.dataset.k]=(limits[b.dataset.k]||120)+400;render(false)});
 }
+function group(k,g,fn){if(!g.length)return "";const s=STAGES[k],lim=limits[k]||120;
+  return `<section class="group"><h2 style="color:var(${s.c})">${s.label}<span class="n">${g.length.toLocaleString()}</span></h2><p class="why">${s.why}</p><div class="rows">${g.slice(0,lim).map(fn).join("")}${g.length>lim?`<button class="more" data-k="${k}">Show ${Math.min(400,g.length-lim)} more of ${g.length-lim}</button>`:""}</div></section>`}
+function who(r){const p=[r.contact&&`<b>${esc(r.contact)}</b>`,r.phone&&esc(r.phone),r.email&&esc(r.email),r.buyer&&esc(r.buyer),r.p_contact_route&&esc(r.p_contact_route)].filter(Boolean);return p.length?`<div class="who">Contact: ${p.join(" · ")}</div>`:""}
 function row(r){
-  const s=STAGES[r.tier];const site=r.site?`<a href="${esc(/^https?:/.test(r.site)?r.site:"https://"+r.site)}" target="_blank" rel="noopener">${esc(r.site.replace(/^https?:\/\/(www\.)?/i,"").replace(/\/$/,""))}</a>`:"";
-  const ent=r.entity&&!r.entity.toLowerCase().replace(/[^a-z0-9]/g,"").startsWith(r.name.toLowerCase().replace(/[^a-z0-9]/g,""))?`<div class="ent">${esc(r.entity)}</div>`:"";
+  const s=STAGES[r.tier];const site=r.site?`<a href="${esc(href(r.site))}" target="_blank" rel="noopener">${esc(r.site.replace(/^https?:\/\/(www\.)?/i,"").replace(/\/.*$/,""))}</a>`:"";
+  const menu=r.menu_url?`<a href="${esc(r.menu_url)}" target="_blank" rel="noopener">menu</a>`:"";
+  const nm=r.p_trade_name||r.name;
+  const ent=r.entity&&!r.entity.toLowerCase().replace(/[^a-z0-9]/g,"").startsWith(nm.toLowerCase().replace(/[^a-z0-9]/g,""))?`<div class="ent">${esc(r.entity)}</div>`:"";
+  const ev=[r.jetty_products&&`Jetty on menu: ${r.jetty_products}`,!r.jetty_products&&r.evidence,r.competitors&&`Vape brands: ${r.competitors}`,r.p_expected_open&&`Expected: ${r.p_expected_open}`,r.note].filter(Boolean).map(esc).join(" · ");
   return `<div class="row" tabindex="0" data-id="${r.id}"><i class="tick" style="background:var(${s.c})"></i>
-  <div><div class="nm">${esc(r.name)}</div>${ent}<div class="addr">${r.address?esc(r.address)+", "+esc(r.city):"Site not public"} · ${esc(terrOf(r))}</div></div>
-  <div class="meta"><span>${esc(r.kind.replace("Applicant in OCM review queue","Queue applicant"))}</span>${r.opened?`<span>Opened ${esc(r.opened)}</span>`:""}${site}</div>
-  ${r.note?`<div class="note">${esc(r.note)}</div>`:""}</div>`;
+  <div><div class="nm">${esc(nm)}</div>${ent}<div class="addr">${r.address?esc(r.address)+(r.city?", "+esc(r.city):""):"Site not public"} · ${esc(r.region)}</div></div>
+  <div class="meta"><span>${esc((r.kind||"").replace("(social equity)","").trim())}</span>${r.opened?`<span>Opened ${esc(r.opened)}</span>`:""}${site}${menu}<span>${esc((r.license||"").split(" / ")[0])}</span></div>
+  ${ev?`<div class="note">${ev}</div>`:""}${who(r)}${r.p_news?`<div class="who"><a href="${esc(r.p_news)}" target="_blank" rel="noopener">Source</a></div>`:""}</div>`;
+}
+function farmRow(f){
+  return `<div class="row" tabindex="0" data-id="${f.id}"><i class="tick" style="background:var(--farm)"></i>
+  <div><div class="nm">${esc(f.name)}</div>${f.entity&&f.entity!==f.name?`<div class="ent">${esc(f.entity)}</div>`:""}<div class="addr">${esc([f.address,f.city,f.county&&f.county+" County"].filter(Boolean).join(", "))} · ${esc(f.region)}</div></div>
+  <div class="meta"><span>${esc(f.kind)}</span>${f.farm_status&&f.farm_status!=="Licensed"?`<span>${esc(f.farm_status)}</span>`:""}<span>${esc(f.license||"")}</span></div>
+  ${f.grow?`<div class="note">${esc(f.grow)}</div>`:""}${who(f)}</div>`;
 }
 function select(id,fly){
   document.querySelectorAll(".row.on").forEach(e=>e.classList.remove("on"));
   const el=document.querySelector(`.row[data-id="${id}"]`);if(el){el.classList.add("on");if(!fly)el.scrollIntoView({block:"center",behavior:"smooth"})}
-  const m=markers.get(id);if(m&&fly){map.setView(m.getLatLng(),15);m.openPopup()}
+  const m=markers.get(id)||fmarkers.get(id);if(m&&fly){map.setView(m.getLatLng(),14);m.openPopup()}
 }
 </script>
 </body>
