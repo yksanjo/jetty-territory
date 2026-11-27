@@ -184,7 +184,8 @@ const cmp=(a,b)=>String(a??"").localeCompare(String(b??""));
 const href=u=>/^https?:/.test(u)?u:"https://"+u;
 let ALL=[],FARMS=[],st="CA",fS=null,fR=null,fQ="",map,layer,farmLayer,markers=new Map(),fmarkers=new Map(),limits={},showFarms=false;
 
-Promise.all([fetch("stores.json").then(r=>r.json()),fetch("farms.json").then(r=>r.json())]).then(([s,f])=>{
+const V="20261127b";
+Promise.all([fetch("stores.json?v="+V).then(r=>r.json()),fetch("farms.json?v="+V).then(r=>r.json())]).then(([s,f])=>{
   ALL=s.map((r,i)=>({...r,id:"s"+i}));FARMS=f.map((r,i)=>({...r,id:"f"+i,tier:"F"}));initMap();bind();route()});
 
 function bind(){
